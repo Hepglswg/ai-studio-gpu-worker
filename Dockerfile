@@ -7,6 +7,7 @@ LABEL org.opencontainers.image.description="AI Studio V1.2 Diskless Ephemeral Co
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    PIP_BREAK_SYSTEM_PACKAGES=1 \
     COMFYUI_COMMIT=v0.50.0
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
