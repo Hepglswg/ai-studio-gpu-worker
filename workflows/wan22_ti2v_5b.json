@@ -1,0 +1,174 @@
+{
+  "revision": "wan22-ti2v-5b-v12",
+  "title": "Wan 2.2 TI2V-5B 轻量图生视频 (~18.15 GB 依赖)",
+  "category": "image_to_video",
+  "media_output": "video/mp4",
+  "verified_date": "2026-12-28",
+  "supported_families": ["Wan 2.2 TI2V-5B"],
+  "supported_input_roles": ["video_first_frame"],
+  "recommended_prompt_mode": "video_motion",
+  "resource_requirements": {
+    "min_vram_mib": 16384,
+    "min_memory_mib": 24576,
+    "min_shm_mib": 4096,
+    "min_shm_free_mib": 3072,
+    "reference_weights_gb": 18.15,
+    "est_seconds_per_item": 180,
+    "upload_reserve_seconds": 150,
+    "stop_reserve_seconds": 150
+  },
+  "model_binding": {
+    "node_id": "1",
+    "input_name": "unet_name"
+  },
+  "controls": [
+    {
+      "key": "positive",
+      "label": "画面动态与运镜描述",
+      "type": "text",
+      "required": true,
+      "default": "",
+      "node_id": "2",
+      "input_name": "text"
+    },
+    {
+      "key": "negative",
+      "label": "视频稳定排除项",
+      "type": "text",
+      "required": false,
+      "default": "flickering, warped face, sudden jump cut, watermark",
+      "node_id": "3",
+      "input_name": "text"
+    },
+    {
+      "key": "first_frame_name",
+      "label": "视频首帧原图",
+      "type": "input_ref",
+      "role": "video_first_frame",
+      "required": true,
+      "default": "first_frame.png",
+      "node_id": "4",
+      "input_name": "image"
+    },
+    {
+      "key": "frames",
+      "label": "总帧数 (16fps)",
+      "type": "enum",
+      "options": [49, 81],
+      "default": 81,
+      "node_id": "5",
+      "input_name": "length"
+    },
+    {
+      "key": "width",
+      "label": "视频宽度",
+      "type": "enum",
+      "options": [832, 1280],
+      "default": 832,
+      "node_id": "5",
+      "input_name": "width"
+    },
+    {
+      "key": "height",
+      "label": "视频高度",
+      "type": "enum",
+      "options": [480, 720],
+      "default": 480,
+      "node_id": "5",
+      "input_name": "height"
+    },
+    {
+      "key": "seed",
+      "label": "随机种子",
+      "type": "int",
+      "min": 0,
+      "max": 2147483647,
+      "default": 413,
+      "node_id": "6",
+      "input_name": "seed"
+    }
+  ],
+  "api_graph": {
+    "1": {
+      "class_type": "UNETLoader",
+      "_meta": { "title": "Wan 5B 主模型 #@model.checkpoint" },
+      "inputs": { "unet_name": "wan2.2_ti2v_5B_fp16.safetensors", "weight_dtype": "default" }
+    },
+    "2": {
+      "class_type": "CLIPTextEncode",
+      "_meta": { "title": "动作描述 #@ui.positive" },
+      "inputs": { "clip": ["10", 0], "text": "" }
+    },
+    "3": {
+      "class_type": "CLIPTextEncode",
+      "_meta": { "title": "稳定排除 #@ui.negative" },
+      "inputs": { "clip": ["10", 0], "text": "" }
+    },
+    "4": {
+      "class_type": "LoadImage",
+      "_meta": { "title": "首帧原图 #@ui.first_frame_name" },
+      "inputs": { "image": "first_frame.png" }
+    },
+    "5": {
+      "class_type": "WanImageToVideo",
+      "_meta": { "title": "视频序列规格 #@ui.frames #@ui.width #@ui.height" },
+      "inputs": {
+        "positive": ["2", 0],
+        "negative": ["3", 0],
+        "vae": ["11", 0],
+        "start_image": ["4", 0],
+        "width": 832,
+        "height": 480,
+        "length": 81,
+        "batch_size": 1
+      }
+    },
+    "6": {
+      "class_type": "KSampler",
+      "_meta": { "title": "视频采样 #@ui.seed" },
+      "inputs": {
+        "model": ["1", 0],
+        "positive": ["5", 0],
+        "negative": ["5", 1],
+        "latent_image": ["5", 2],
+        "seed": 413,
+        "steps": 20,
+        "cfg": 5.0,
+        "sampler_name": "uni_pc",
+        "scheduler": "simple",
+        "denoise": 1.0
+      }
+    },
+    "7": {
+      "class_type": "VAEDecode",
+      "_meta": { "title": "视频帧解码" },
+      "inputs": { "samples": ["6", 0], "vae": ["11", 0] }
+    },
+    "8": {
+      "class_type": "SaveWEBMOrMP4",
+      "_meta": { "title": "内存盘 MP4 编码" },
+      "inputs": { "images": ["7", 0], "fps": 16, "filename_prefix": "AIStudioWan5B" }
+    },
+    "10": {
+      "class_type": "CLIPLoader",
+      "_meta": { "title": "UMT5 文本编码器" },
+      "inputs": { "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "type": "wan" }
+    },
+    "11": {
+      "class_type": "VAELoader",
+      "_meta": { "title": "Wan2.2 VAE" },
+      "inputs": { "vae_name": "wan2.2_vae.safetensors" }
+    }
+  },
+  "canvas_graph": {
+    "version": 0.4,
+    "nodes": [
+      { "id": 1, "type": "UNETLoader", "pos": [40, 60] },
+      { "id": 4, "type": "LoadImage", "pos": [40, 260] },
+      { "id": 5, "type": "WanImageToVideo", "pos": [420, 160] },
+      { "id": 6, "type": "KSampler", "pos": [780, 160] },
+      { "id": 8, "type": "SaveWEBMOrMP4", "pos": [1160, 160] }
+    ],
+    "links": []
+  }
+}

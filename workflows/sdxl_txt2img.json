@@ -1,0 +1,161 @@
+{
+  "revision": "sdxl-txt2img-v12",
+  "title": "SDXL / Illustrious 标准文生图",
+  "category": "image_generate",
+  "media_output": "image/png",
+  "verified_date": "2026-12-28",
+  "supported_families": ["SDXL 1.0", "Illustrious", "Pony"],
+  "supported_input_roles": [],
+  "recommended_prompt_mode": "tags_or_free",
+  "resource_requirements": {
+    "min_vram_mib": 8192,
+    "min_memory_mib": 24576,
+    "min_shm_mib": 4096,
+    "min_shm_free_mib": 3072,
+    "est_seconds_per_item": 28,
+    "upload_reserve_seconds": 90,
+    "stop_reserve_seconds": 90
+  },
+  "model_binding": {
+    "node_id": "1",
+    "input_name": "ckpt_name"
+  },
+  "controls": [
+    {
+      "key": "positive",
+      "label": "正向提示词",
+      "type": "text",
+      "required": true,
+      "default": "",
+      "node_id": "2",
+      "input_name": "text"
+    },
+    {
+      "key": "negative",
+      "label": "负向排除词",
+      "type": "text",
+      "required": false,
+      "default": "lowres, bad anatomy, blurry, watermark, text",
+      "node_id": "3",
+      "input_name": "text"
+    },
+    {
+      "key": "width",
+      "label": "宽度",
+      "type": "enum",
+      "options": [768, 832, 896, 1024, 1152, 1216, 1344],
+      "default": 1024,
+      "node_id": "4",
+      "input_name": "width"
+    },
+    {
+      "key": "height",
+      "label": "高度",
+      "type": "enum",
+      "options": [768, 832, 896, 1024, 1152, 1216, 1344],
+      "default": 1024,
+      "node_id": "4",
+      "input_name": "height"
+    },
+    {
+      "key": "seed",
+      "label": "随机种子",
+      "type": "int",
+      "min": 0,
+      "max": 2147483647,
+      "default": 413,
+      "node_id": "5",
+      "input_name": "seed"
+    },
+    {
+      "key": "steps",
+      "label": "采样步数",
+      "type": "int",
+      "min": 4,
+      "max": 60,
+      "default": 24,
+      "node_id": "5",
+      "input_name": "steps"
+    },
+    {
+      "key": "cfg",
+      "label": "CFG 引导强度",
+      "type": "float",
+      "min": 1.0,
+      "max": 15.0,
+      "default": 6.0,
+      "node_id": "5",
+      "input_name": "cfg"
+    },
+    {
+      "key": "sampler_name",
+      "label": "采样器",
+      "type": "enum",
+      "options": ["euler", "euler_ancestral", "dpmpp_2m", "dpmpp_2m_sde"],
+      "default": "dpmpp_2m",
+      "node_id": "5",
+      "input_name": "sampler_name"
+    }
+  ],
+  "api_graph": {
+    "1": {
+      "class_type": "CheckpointLoaderSimple",
+      "_meta": { "title": "底模加载 #@model.checkpoint" },
+      "inputs": { "ckpt_name": "model.safetensors" }
+    },
+    "2": {
+      "class_type": "CLIPTextEncode",
+      "_meta": { "title": "正向提示词 #@ui.positive" },
+      "inputs": { "clip": ["1", 1], "text": "" }
+    },
+    "3": {
+      "class_type": "CLIPTextEncode",
+      "_meta": { "title": "负向提示词 #@ui.negative" },
+      "inputs": { "clip": ["1", 1], "text": "" }
+    },
+    "4": {
+      "class_type": "EmptyLatentImage",
+      "_meta": { "title": "画幅尺寸 #@ui.width #@ui.height" },
+      "inputs": { "width": 1024, "height": 1024, "batch_size": 1 }
+    },
+    "5": {
+      "class_type": "KSampler",
+      "_meta": { "title": "核心采样 #@ui.seed #@ui.steps #@ui.cfg #@ui.sampler_name" },
+      "inputs": {
+        "model": ["1", 0],
+        "positive": ["2", 0],
+        "negative": ["3", 0],
+        "latent_image": ["4", 0],
+        "seed": 413,
+        "steps": 24,
+        "cfg": 6.0,
+        "sampler_name": "dpmpp_2m",
+        "scheduler": "karras",
+        "denoise": 1.0
+      }
+    },
+    "6": {
+      "class_type": "VAEDecode",
+      "_meta": { "title": "VAE 解码" },
+      "inputs": { "samples": ["5", 0], "vae": ["1", 2] }
+    },
+    "7": {
+      "class_type": "SaveImage",
+      "_meta": { "title": "内存盘输出" },
+      "inputs": { "images": ["6", 0], "filename_prefix": "AIStudio" }
+    }
+  },
+  "canvas_graph": {
+    "version": 0.4,
+    "nodes": [
+      { "id": 1, "type": "CheckpointLoaderSimple", "pos": [40, 80] },
+      { "id": 2, "type": "CLIPTextEncode", "pos": [380, 40] },
+      { "id": 3, "type": "CLIPTextEncode", "pos": [380, 220] },
+      { "id": 4, "type": "EmptyLatentImage", "pos": [380, 400] },
+      { "id": 5, "type": "KSampler", "pos": [740, 120] },
+      { "id": 6, "type": "VAEDecode", "pos": [1080, 120] },
+      { "id": 7, "type": "SaveImage", "pos": [1340, 120] }
+    ],
+    "links": [[1, 1, 1, 2, 0, "CLIP"], [2, 1, 1, 3, 0, "CLIP"], [3, 1, 0, 5, 0, "MODEL"], [4, 2, 0, 5, 1, "CONDITIONING"], [5, 3, 0, 5, 2, "CONDITIONING"], [6, 4, 0, 5, 3, "LATENT"], [7, 5, 0, 6, 0, "LATENT"], [8, 1, 2, 6, 1, "VAE"], [9, 6, 0, 7, 0, "IMAGE"]]
+  }
+}

@@ -1,0 +1,184 @@
+{
+  "revision": "wan22-i2v-a14b-fp8-v12",
+  "title": "Wan 2.2 I2V-A14B FP8 双专家高画质视频 (~35.59 GB 依赖)",
+  "category": "image_to_video_heavy",
+  "media_output": "video/mp4",
+  "verified_date": "2026-12-28",
+  "supported_families": ["Wan 2.2 I2V-A14B"],
+  "supported_input_roles": ["video_first_frame"],
+  "recommended_prompt_mode": "video_motion",
+  "resource_requirements": {
+    "min_vram_mib": 24576,
+    "min_memory_mib": 32768,
+    "min_shm_mib": 6144,
+    "min_shm_free_mib": 4608,
+    "reference_weights_gb": 35.59,
+    "est_seconds_per_item": 420,
+    "upload_reserve_seconds": 180,
+    "stop_reserve_seconds": 180
+  },
+  "model_binding": {
+    "node_id": "1",
+    "input_name": "unet_name"
+  },
+  "controls": [
+    {
+      "key": "positive",
+      "label": "画面动态与运镜描述",
+      "type": "text",
+      "required": true,
+      "default": "",
+      "node_id": "3",
+      "input_name": "text"
+    },
+    {
+      "key": "negative",
+      "label": "视频稳定排除项",
+      "type": "text",
+      "required": false,
+      "default": "flickering, distorted limbs, camera shake, text, logo",
+      "node_id": "4",
+      "input_name": "text"
+    },
+    {
+      "key": "first_frame_name",
+      "label": "视频首帧原图",
+      "type": "input_ref",
+      "role": "video_first_frame",
+      "required": true,
+      "default": "first_frame.png",
+      "node_id": "5",
+      "input_name": "image"
+    },
+    {
+      "key": "frames",
+      "label": "总帧数 (16fps)",
+      "type": "enum",
+      "options": [49, 81],
+      "default": 81,
+      "node_id": "6",
+      "input_name": "length"
+    },
+    {
+      "key": "seed",
+      "label": "随机种子",
+      "type": "int",
+      "min": 0,
+      "max": 2147483647,
+      "default": 413,
+      "node_id": "7",
+      "input_name": "noise_seed"
+    }
+  ],
+  "api_graph": {
+    "1": {
+      "class_type": "UNETLoader",
+      "_meta": { "title": "A14B 高噪专家 #@model.checkpoint" },
+      "inputs": { "unet_name": "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors", "weight_dtype": "fp8_e4m3fn" }
+    },
+    "2": {
+      "class_type": "UNETLoader",
+      "_meta": { "title": "A14B 低噪专家" },
+      "inputs": { "unet_name": "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors", "weight_dtype": "fp8_e4m3fn" }
+    },
+    "3": {
+      "class_type": "CLIPTextEncode",
+      "_meta": { "title": "动作描述 #@ui.positive" },
+      "inputs": { "clip": ["10", 0], "text": "" }
+    },
+    "4": {
+      "class_type": "CLIPTextEncode",
+      "_meta": { "title": "稳定排除 #@ui.negative" },
+      "inputs": { "clip": ["10", 0], "text": "" }
+    },
+    "5": {
+      "class_type": "LoadImage",
+      "_meta": { "title": "首帧原图 #@ui.first_frame_name" },
+      "inputs": { "image": "first_frame.png" }
+    },
+    "6": {
+      "class_type": "WanImageToVideo",
+      "_meta": { "title": "A14B 视频序列 #@ui.frames" },
+      "inputs": {
+        "positive": ["3", 0],
+        "negative": ["4", 0],
+        "vae": ["11", 0],
+        "start_image": ["5", 0],
+        "width": 832,
+        "height": 480,
+        "length": 81,
+        "batch_size": 1
+      }
+    },
+    "7": {
+      "class_type": "KSamplerAdvanced",
+      "_meta": { "title": "高噪专家阶段采样 #@ui.seed" },
+      "inputs": {
+        "add_noise": "enable",
+        "noise_seed": 413,
+        "steps": 20,
+        "cfg": 3.5,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "start_at_step": 0,
+        "end_at_step": 10,
+        "return_with_leftover_noise": "enable",
+        "model": ["1", 0],
+        "positive": ["6", 0],
+        "negative": ["6", 1],
+        "latent_image": ["6", 2]
+      }
+    },
+    "8": {
+      "class_type": "KSamplerAdvanced",
+      "_meta": { "title": "低噪专家阶段采样" },
+      "inputs": {
+        "add_noise": "disable",
+        "noise_seed": 0,
+        "steps": 20,
+        "cfg": 3.5,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "start_at_step": 10,
+        "end_at_step": 20,
+        "return_with_leftover_noise": "disable",
+        "model": ["2", 0],
+        "positive": ["6", 0],
+        "negative": ["6", 1],
+        "latent_image": ["7", 0]
+      }
+    },
+    "9": {
+      "class_type": "VAEDecode",
+      "_meta": { "title": "解码输出" },
+      "inputs": { "samples": ["8", 0], "vae": ["11", 0] }
+    },
+    "10": {
+      "class_type": "CLIPLoader",
+      "_meta": { "title": "UMT5 文本编码器" },
+      "inputs": { "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "type": "wan" }
+    },
+    "11": {
+      "class_type": "VAELoader",
+      "_meta": { "title": "Wan2.1/2.2 VAE" },
+      "inputs": { "vae_name": "wan_2.1_vae.safetensors" }
+    },
+    "12": {
+      "class_type": "SaveWEBMOrMP4",
+      "_meta": { "title": "内存盘 MP4 编码" },
+      "inputs": { "images": ["9", 0], "fps": 16, "filename_prefix": "AIStudioWanA14B" }
+    }
+  },
+  "canvas_graph": {
+    "version": 0.4,
+    "nodes": [
+      { "id": 1, "type": "UNETLoader", "pos": [40, 40] },
+      { "id": 2, "type": "UNETLoader", "pos": [40, 180] },
+      { "id": 5, "type": "LoadImage", "pos": [40, 340] },
+      { "id": 7, "type": "KSamplerAdvanced", "pos": [760, 80] },
+      { "id": 8, "type": "KSamplerAdvanced", "pos": [1080, 80] },
+      { "id": 12, "type": "SaveWEBMOrMP4", "pos": [1440, 80] }
+    ],
+    "links": []
+  }
+}

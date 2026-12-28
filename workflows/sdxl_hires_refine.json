@@ -1,0 +1,150 @@
+{
+  "revision": "sdxl-img2img-refine-v12",
+  "title": "SDXL 原图精修与局部重绘 (Hires / Detailer)",
+  "category": "image_refine",
+  "media_output": "image/png",
+  "verified_date": "2026-12-28",
+  "supported_families": ["SDXL 1.0", "Illustrious", "Pony"],
+  "supported_input_roles": ["init_image", "mask", "composition_ref"],
+  "recommended_prompt_mode": "tags_or_free",
+  "resource_requirements": {
+    "min_vram_mib": 12288,
+    "min_memory_mib": 24576,
+    "min_shm_mib": 4096,
+    "min_shm_free_mib": 3072,
+    "est_seconds_per_item": 45,
+    "upload_reserve_seconds": 90,
+    "stop_reserve_seconds": 90
+  },
+  "model_binding": {
+    "node_id": "1",
+    "input_name": "ckpt_name"
+  },
+  "controls": [
+    {
+      "key": "positive",
+      "label": "精修描述",
+      "type": "text",
+      "required": true,
+      "default": "",
+      "node_id": "2",
+      "input_name": "text"
+    },
+    {
+      "key": "negative",
+      "label": "负向排除词",
+      "type": "text",
+      "required": false,
+      "default": "lowres, artifacts, deformed hands, extra digits",
+      "node_id": "3",
+      "input_name": "text"
+    },
+    {
+      "key": "init_image_name",
+      "label": "输入参考原图",
+      "type": "input_ref",
+      "role": "init_image",
+      "required": true,
+      "default": "input_0.png",
+      "node_id": "4",
+      "input_name": "image"
+    },
+    {
+      "key": "denoise",
+      "label": "重绘幅度 (Denoise)",
+      "type": "float",
+      "min": 0.1,
+      "max": 0.85,
+      "default": 0.42,
+      "node_id": "6",
+      "input_name": "denoise"
+    },
+    {
+      "key": "seed",
+      "label": "随机种子",
+      "type": "int",
+      "min": 0,
+      "max": 2147483647,
+      "default": 413,
+      "node_id": "6",
+      "input_name": "seed"
+    },
+    {
+      "key": "steps",
+      "label": "精修步数",
+      "type": "int",
+      "min": 10,
+      "max": 50,
+      "default": 24,
+      "node_id": "6",
+      "input_name": "steps"
+    }
+  ],
+  "api_graph": {
+    "1": {
+      "class_type": "CheckpointLoaderSimple",
+      "_meta": { "title": "底模加载 #@model.checkpoint" },
+      "inputs": { "ckpt_name": "model.safetensors" }
+    },
+    "2": {
+      "class_type": "CLIPTextEncode",
+      "_meta": { "title": "正向提示词 #@ui.positive" },
+      "inputs": { "clip": ["1", 1], "text": "" }
+    },
+    "3": {
+      "class_type": "CLIPTextEncode",
+      "_meta": { "title": "负向提示词 #@ui.negative" },
+      "inputs": { "clip": ["1", 1], "text": "" }
+    },
+    "4": {
+      "class_type": "LoadImage",
+      "_meta": { "title": "读取内存盘首帧 #@ui.init_image_name" },
+      "inputs": { "image": "input_0.png" }
+    },
+    "5": {
+      "class_type": "VAEEncode",
+      "_meta": { "title": "潜空间编码" },
+      "inputs": { "pixels": ["4", 0], "vae": ["1", 2] }
+    },
+    "6": {
+      "class_type": "KSampler",
+      "_meta": { "title": "重绘采样 #@ui.seed #@ui.steps #@ui.denoise" },
+      "inputs": {
+        "model": ["1", 0],
+        "positive": ["2", 0],
+        "negative": ["3", 0],
+        "latent_image": ["5", 0],
+        "seed": 413,
+        "steps": 24,
+        "cfg": 6.0,
+        "sampler_name": "dpmpp_2m",
+        "scheduler": "karras",
+        "denoise": 0.42
+      }
+    },
+    "7": {
+      "class_type": "VAEDecode",
+      "_meta": { "title": "VAE 解码" },
+      "inputs": { "samples": ["6", 0], "vae": ["1", 2] }
+    },
+    "8": {
+      "class_type": "SaveImage",
+      "_meta": { "title": "内存盘输出" },
+      "inputs": { "images": ["7", 0], "filename_prefix": "AIStudioRefine" }
+    }
+  },
+  "canvas_graph": {
+    "version": 0.4,
+    "nodes": [
+      { "id": 1, "type": "CheckpointLoaderSimple", "pos": [40, 80] },
+      { "id": 4, "type": "LoadImage", "pos": [40, 320] },
+      { "id": 5, "type": "VAEEncode", "pos": [380, 320] },
+      { "id": 2, "type": "CLIPTextEncode", "pos": [380, 40] },
+      { "id": 3, "type": "CLIPTextEncode", "pos": [380, 180] },
+      { "id": 6, "type": "KSampler", "pos": [740, 140] },
+      { "id": 7, "type": "VAEDecode", "pos": [1080, 140] },
+      { "id": 8, "type": "SaveImage", "pos": [1340, 140] }
+    ],
+    "links": []
+  }
+}
